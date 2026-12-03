@@ -1,41 +1,52 @@
 # Architecture — ZapLite India
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹35,000 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Explicit decisions are in `ADR.md`.
 
 ## Deployment shape and modules
-**Next.js interface with a Node.js workflow worker; React Flow is editor-only, not execution authority.** Prefer one deployable business backend to keep the ₹35,000 envelope realistic. The list originally suggests: `Node.js, React Flow, BullMQ, PostgreSQL`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
-Modules: identity/configuration → workflow, node, execution → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Next.js full-stack application with a bounded fixed-workflow worker.** Modules: operator identity/fixed workflow editor → configuration validation/connection tests → IndiaMART trigger intake/dedup → ordered CRM action → ordered WhatsApp action → execution history/retry → credential/allowlist/audit controls. Every mutation passes server-side validation and agency-scope authorization. No arbitrary code, condition language or connector SDK exists.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: verified/deduplicated IndiaMART event → queued execution → CRM HTTPS action → WhatsApp template action → node attempts/provider references → success/failure history. Execution is sequential and queued with bounded retries; configuration/validation is synchronous. A provider failure leaves visible retryable state and never false success.
 
-## Conceptual data model
-- `Workflow(version,status)`
-- `Node(workflowId,type,config)`
-- `Execution(workflowId,eventId,state)`
-- `Step(executionId,nodeId,status)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `Workflow(id,businessId,name,status,activeVersionId,createdBy)` — Operator read/write/activate/pause; Worker read active.
+- `WorkflowVersion(id,workflowId,version,status,validatedAt,createdBy)` — Operator read/create; Worker read.
+- `NodeConfig(id,workflowVersionId,nodeType,order,config,credentialRef,mappingVersion)` — Operator read/write; Worker read. Only the three approved node types.
+- `Execution(id,workflowVersionId,triggerEventId,status,startedAt,finishedAt)` — Operator read/retry; Worker create/update. Unique trigger event/dedup key.
+- `NodeAttempt(id,executionId,nodeType,order,attempt,idempotencyKey,providerReference,status,sanitizedError,nextAttemptAt)` — Operator read; Worker create/update. Unique idempotency key per node effect.
+- `ProviderEvent(id,businessId,provider,providerEventId,payloadHash,processedAt)` — Worker create; unique provider + event ID.
+- `CredentialRef(id,businessId,provider,secretRef,status)` — Operator read/write reference; Worker read secret at runtime only.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Operator read; service append. Redact credentials and lead/message payloads.
+
+All entities carry stable IDs, business scope and created/updated timestamps. Foreign keys prevent cross-agency/workflow/execution relationships. Workflow version is stored with each execution. Exact constraints/indexes/retention are implemented after ZL-01 to ZL-05 close.
 
 ## State flow and invariants
-`draft → validated → active → paused;queued → running → succeeded_or_failed`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+`draft → validated → active → paused`; execution: `queued → running → succeeded_or_failed`
+
+- Successful validation: `draft → validated`; operator activation: `validated → active`; pause: `active → paused`; edits create a new draft version and require revalidation.
+- Active trigger event creates `queued` execution; worker claims it as `running` and executes nodes in order.
+- Both actions succeed: `running → succeeded_or_failed` with success; any failed node leaves `failed` with the failed node and retry state.
+- Retry of a failed action uses the same event/node idempotency keys and cannot duplicate CRM records or WhatsApp messages.
+- Pausing prevents new executions but does not delete history or interrupt an already-running execution unless the approved cancellation rule applies.
+
+Reject actions that do not apply to the current state and use version/transaction guards on activation/execution/retry mutations. A failed provider action preserves retryable state and visible evidence. No preview or validation executes the workflow.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-agency scope. Every workflow, credential reference, execution and attempt query checks business ownership; no public routes.
+- Use one maintained operator auth mechanism with secure sessions. Worker may execute the active workflow but cannot edit/activate it. Anonymous access is denied.
+- Store credentials as server-side secret references and rotate at handover. Allowlist only approved IndiaMART/CRM/WhatsApp HTTPS hosts; block private-network targets and revalidate redirects/DNS.
+- Never evaluate arbitrary user code, conditions or loops. Validate node types, mappings, lead fields, template/recipient and retry inputs; parameterize database access.
+- Record audit entries for validation, activation, execution, retry and denied attempts; redact credentials and lead/message payloads from logs/history.
+- Use provider test accounts and synthetic leads until production approval. Agree retention/backup and provider terms before live leads/messages.
 
 ## Product-specific safety / design decisions
-- This is not a Zapier clone.
-- Allowlist node types and outbound hosts.
-- Never evaluate arbitrary user code.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- The only workflow is New IndiaMART lead → approved CRM → approved WhatsApp template.
+- Node types and outbound hosts are allowlisted; arbitrary scripting and private-network access are blocked.
+- Execution is ordered and idempotent; retries cannot duplicate CRM records or WhatsApp messages.
+- No Zapier-clone, unlimited-connector or public multi-tenant claim is made.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `ADR.md`.

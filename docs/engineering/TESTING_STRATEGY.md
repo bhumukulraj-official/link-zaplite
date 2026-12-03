@@ -1,33 +1,36 @@
 # Testing and acceptance — ZapLite India
 
-Proposed plan; **no tests have been executed and no acceptance passed**.
+Status: **cases defined; execution not yet recorded**. Use approved IndiaMART/CRM/WhatsApp test accounts and synthetic leads. Every case needs fixture, environment, provider mode, result, timestamp, reviewer and sanitized evidence.
 
-## Feature traceability
-| Test / requirement | Scenario | Expected evidence |
-|---|---|---|
-| AT-01 / F1 | Create a limited visual workflow with one trigger and two action types | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-02 / F2 | Validate required configuration before activation | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-03 / F3 | Run an event through the fixed supported nodes | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
-| AT-04 / F4 | Show execution history and retry failed actions | Approved fixture exercises the workflow; operator verifies persisted result or exported artifact, correct permission and a clear error for invalid input. |
+## Feature acceptance cases
 
-## Domain-specific review
-- Verify the exact sequence `draft → validated → active → paused;queued → running → succeeded_or_failed` on approved fixtures, including a rejected/failed branch; record actual transition guards in implementation tests.
-- Validate the entity relationships in ARCHITECTURE.md: deleting or editing one workflow cannot corrupt related node records; archived records follow the agreed retention policy.
-- Review each product-specific constraint below with a named business owner, not only a developer:
-- This is not a Zapier clone.
-- Allowlist node types and outbound hosts.
-- Never evaluate arbitrary user code.
+| ID | Feature | Pass case | Fail case |
+|---|---|---|---|
+| ZL-F1-P / ZL-F1-F | Fixed workflow | **Pass:** the operator configures the three named nodes with valid mappings/credential references and saves a versioned draft. | **Fail:** unknown node type, arbitrary code/condition, invalid mapping or non-allowlisted host is rejected with node-level errors; worker/anonymous cannot edit; cross-agency access is denied. |
+| ZL-F2-P / ZL-F2-F | Validate/activate | **Pass:** required fields, credential references, HTTPS allowlist, template approval and approved connection tests pass; the operator activates the validated version. | **Fail:** missing credential/mapping, failed provider test or unapproved template leaves the workflow draft and cannot activate; worker cannot activate; anonymous access is denied. |
+| ZL-F3-P / ZL-F3-F | Execute fixed nodes | **Pass:** a valid deduplicated IndiaMART lead creates/updates the CRM record and sends the approved WhatsApp template in order with provider references. | **Fail:** invalid event, CRM denial/timeout or WhatsApp denial/timeout stops at the failed node with sanitized evidence and no false success; no arbitrary host/code is executed. |
+| ZL-F4-P / ZL-F4-F | History/retry | **Pass:** history shows event ID, workflow version, node order, attempts, provider references and sanitized errors; retrying a failed node succeeds safely. | **Fail:** exhausted retries remains visible; manual retry uses the same idempotency keys and creates no duplicate CRM/WhatsApp effect; anonymous/cross-agency retry is denied. |
 
-## Automated checks before release
-- Unit: validation boundaries, state guards, deterministic totals/rules and timezone-sensitive dates. Financial units must survive save/read/export without a 100x error.
-- Integration: DB constraints, provider sandbox request/response mapping, denied OAuth scope, timeout/rate limit and expired credentials. No mock-only “production ready” claim.
-- Retry/concurrency: resend one input/event twice, crash after persistence and retry, then prove no duplicate irreversible action. Test concurrent requests to a scarce slot/stock/ticket when applicable.
-- Access control: anonymous user denied on private routes; user A cannot read/update user B objects; operator access cannot disclose secrets. Worker-only configuration permissions tested instead of irrelevant signup tests.
-- Abuse: oversize/malformed upload, injected HTML/script, prompt injection for AI paths, invalid webhook signature and unsafe URLs where those surfaces exist.
-- End-to-end: approved fixture through F1–F4 to final visible artifact/history; UI loading/empty/error/retry states and keyboard/mobile checks where UI exists.
+## State, provider and idempotency checks
 
-## Operational acceptance
-Deploy staging, run smoke test, restore backup into isolated storage/database and verify one representative record/artifact. Validate error notifications without posting private data. Record tested provider sandbox versus production clearly, with consent for any production test transaction.
+- Verify every transition in `PILOT_SPEC.md` §"State and action rules", including validation, activation/pause, queued/running/success/failure and retry.
+- Replay the same IndiaMART event and confirm one execution and one CRM/WhatsApp effect; verify event authentication and persist-before-acknowledge where applicable.
+- Simulate CRM and WhatsApp timeouts after acceptance, then retry with the same keys; confirm no duplicate CRM record or message.
+- Test outbound-host allowlist, redirects/DNS to private networks, credential redaction and rejection of arbitrary scripts/conditions/loops.
+
+## Security and operational checks
+
+- Worker cannot edit/activate workflow; anonymous/cross-agency cannot view credentials, executions or retry; provider secrets are absent from logs/history.
+- Only approved IndiaMART/CRM/WhatsApp hosts are reachable; private-network and unapproved redirects are blocked.
+- Staging smoke, backup restore and one representative lead/CRM/WhatsApp/execution verification are recorded before M3. Provider test versus live evidence is labelled.
 
 ## Release gate / evidence register
-No unresolved critical/high security or data-loss defects; business owner approves F1–F4 and exclusions. Record test ID, fixture, environment, result, timestamp, sanitized screenshot/log and reviewer in the actual handover. All current results are **NOT RUN**. Numeric load/accuracy targets require agreed representative samples; no benchmark is invented here.
+
+No unresolved critical/high security, SSRF, duplicate-action or data-loss defect is accepted. The business owner approves F1–F4, provider mappings/allowlist/retry policy and exclusions. All current results are **NOT RUN**.
+
+| Evidence item | Required record |
+|---|---|
+| Test execution | Test ID, fixture ID, environment, provider mode, result, timestamp and reviewer |
+| Execution evidence | Event ID, workflow version, node order, attempts and sanitized provider references |
+| Retry/security evidence | Idempotency result, allowlist/SSRF test and credential-redaction result |
+| Handover | Accepted limitations, credential/retention owner and client signatory |

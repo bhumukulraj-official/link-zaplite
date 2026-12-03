@@ -28,8 +28,14 @@ Quote line items on the studio API use rupees.
 Unlimited connectors, arbitrary scripting, public multi-tenant SaaS, drag-drop condition language. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
 
 ## Still open before a quote is sent
-- Tax inclusive or exclusive
-- Revisions included
-- Whether a contract signature is required
-- Quote valid-until date
-- Warranty, support, cancellation and IP terms
+
+| Item | Owner | Status | Due gate / build impact |
+|---|---|---|---|
+| ZL-01 IndiaMART event source, payload, authentication and deduplication key | Client agency + provider | Open — blocker | M1; blocks F1/F3 |
+| ZL-02 approved CRM product/endpoint, authentication, lead mapping and idempotency | Client agency + provider | Open — blocker | M1; blocks F1/F3 |
+| ZL-03 WhatsApp provider, business number, template/language, consent/opt-out and recipient mapping | Client agency + provider | Open — blocker | M1; blocks F1/F3 |
+| ZL-04 outbound-host allowlist, credential storage/rotation and SSRF controls | Studio lead + Client agency | Open — blocker | M1; blocks F2/F3 security acceptance |
+| ZL-05 execution order, retry classification/backoff/max attempts and history retention | Studio lead + Client agency | Open — blocker | M1; blocks F3/F4 |
+| ZL-07 named acceptance signatory and representative lead/CRM/WhatsApp fixtures | Client owner | Open — blocker | M2/M3; blocks acceptance |
+| ZL-06 exact fixed workflow is New IndiaMART lead → CRM → WhatsApp; no arbitrary nodes/conditions | Studio lead + Client owner | Resolved for this pilot | Named in PRD/SCOPE/request/architecture |
+| ZL-08 tax inclusive/exclusive, revisions, contract signature, quote validity, warranty, support, cancellation and IP | Studio lead + Client owner | Open — commercial gate | Blocks quote/contract |
