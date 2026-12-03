@@ -23,8 +23,8 @@ Drag-drop: "New IndiaMART lead -> Add to CRM -> WhatsApp".
 - **F4:** Show execution history and retry failed actions.
 
 ## Budget the request would carry
-- Proposed: ₹30,000
-- Same amount in paise for `POST /requests`: 3000000
+- Proposed: ₹35,000
+- Same amount in paise for `POST /requests`: 3500000
 - Currency: INR
 - Flexible: no, until a client negotiates
 - Deadline: not set

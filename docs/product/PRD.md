@@ -1,6 +1,6 @@
 # Product requirements — ZapLite India
 
-Status: approved for build. Budget envelope: ₹30,000.
+Status: approved for build. Budget envelope: ₹35,000.
 
 ## Business problem
 Zapier $30/mo too costly for Indian SMBs. The original business claims are supplied assumptions, not independently validated market statistics.
