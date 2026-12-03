@@ -20,7 +20,7 @@ Drag-drop: "New IndiaMART lead -> Add to CRM -> WhatsApp".
 - **F1:** Create one fixed visual workflow: New IndiaMART lead → create/update lead in the approved CRM → send one approved WhatsApp template.
 - **F2:** Validate required node configuration, credential references, provider tests and outbound-host allowlist before activation.
 - **F3:** Run a deduplicated event through the fixed nodes in order, with execution state and provider evidence.
-- **F4:** Show execution history and retry failed actions with the same idempotency keys. No arbitrary nodes, code or conditions.
+- **F4:** Show execution history and retry failed actions with the same idempotency keys.
 
 ## Budget the request would carry
 - Proposed: ₹35,000
